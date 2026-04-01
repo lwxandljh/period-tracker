@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>姨妈期记录助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f0ff 0%, #ffe6f0 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            padding: 20px;
+            min-height: 100vh;
+            color: #4a4a6a;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: white;
+            border-radius: 28px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 20px;
+            margin-bottom: 16px;
+            color: #c44569;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h2::before {
+            content: "🌸";
+            font-size: 24px;
+        }
+
+        .prediction-card {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+            color: white;
+        }
+
+        .prediction-card h2 {
+            color: white;
+        }
+
+        .prediction-card h2::before {
+            content: "📅";
+        }
+
+        .prediction-date {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 12px 0;
+        }
+
+        .reminder {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+            padding: 12px;
+            border-radius: 12px;
+            margin-top: 12px;
+        }
+
+        /* 表单样式 */
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #5a5a7a;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 16px;
+            font-size: 16px;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #c44569;
+            box-shadow: 0 0 0 3px rgba(196,69,105,0.1);
+        }
+
+        button {
+            background: #c44569;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 24px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #a53456;
+            transform: scale(0.98);
+        }
+
+        /* 记录列表 */
+        .record-item {
+            border-bottom: 1px solid #f0f0f0;
+            padding: 12px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .record-date {
+            font-weight: 600;
+            color: #c44569;
+        }
+
+        .record-info {
+            color: #888;
+            font-size: 14px;
+        }
+
+        .delete-btn {
+            background: #ff6b6b;
+            padding: 6px 12px;
+            width: auto;
+            font-size: 12px;
+        }
+
+        /* 健康分析 */
+        .health-metric {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 16px;
+            margin-bottom: 12px;
+        }
+
+        .metric-label {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .advice {
+            background: #e8f5e9;
+            padding: 12px;
+            border-radius: 12px;
+            margin-top: 12px;
+            color: #2e7d32;
+        }
+
+        /* 响应式 */
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+            .card {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 预测卡片 -->
+        <div class="card prediction-card">
+            <h2>下次预测</h2>
+            <div class="prediction-date" id="nextPrediction">--</div>
+            <div id="reminderMessage"></div>
+        </div>
+
+        <!-- 记录表单 -->
+        <div class="card">
+            <h2>记录经期</h2>
+            <div class="form-group">
+                <label>开始日期</label>
+                <input type="date" id="startDate">
+            </div>
+            <div class="form-group">
+                <label>结束日期</label>
+                <input type="date" id="endDate">
+            </div>
+            <div class="form-group">
+                <label>流量</label>
+                <select id="flow">
+                    <option value="少">少</option>
+                    <option value="中">中</option>
+                    <option value="多">多</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>痛经程度 (0-5)</label>
+                <input type="range" id="pain" min="0" max="5" step="1" value="0">
+                <span id="painValue">0</span>
+            </div>
+            <button onclick="saveRecord()">保存记录</button>
+        </div>
+
+        <!-- 历史记录 -->
+        <div class="card">
+            <h2>历史记录</h2>
+            <div id="recordsList"></div>
+        </div>
+
+        <!-- 健康分析 -->
+        <div class="card">
+            <h2>健康分析</h2>
+            <div id="healthAnalysis"></div>
+        </div>
+    </div>
+
+    <script>
+        // 数据存储 key
+        const STORAGE_KEY = 'period_records';
+        
+        // 获取所有记录
+        function getRecords() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : [];
+        }
+        
+        // 保存记录
+        function saveRecords(records) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        }
+        
+        // 添加新记录
+        function saveRecord() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const flow = document.getElementById('flow').value;
+            const pain = parseInt(document.getElementById('pain').value);
+            
+            if (!startDate || !endDate) {
+                alert('请填写开始和结束日期');
+                return;
+            }
+            
+            if (new Date(startDate) > new Date(endDate)) {
+                alert('开始日期不能晚于结束日期');
+                return;
+            }
+            
+            const records = getRecords();
+            records.push({
+                id: Date.now(),
+                start: startDate,
+                end: endDate,
+                flow: flow,
+                pain: pain,
+                date: new Date().toISOString()
+            });
+            
+            // 按开始日期排序
+            records.sort((a, b) => new Date(b.start) - new Date(a.start));
+            
+            saveRecords(records);
+            refreshUI();
+            
+            // 清空表单
+            document.getElementById('startDate').value = '';
+            document.getElementById('endDate').value = '';
+            document.getElementById('flow').value = '中';
+            document.getElementById('pain').value = 0;
+            document.getElementById('painValue').textContent = '0';
+        }
+        
+        // 删除记录
+        function deleteRecord(id) {
+            if (confirm('确定删除这条记录吗？')) {
+                const records = getRecords();
+                const filtered = records.filter(r => r.id !== id);
+                saveRecords(filtered);
+                refreshUI();
+            }
+        }
+        
+        // 计算平均周期
+        function calculateAverageCycle(records) {
+            if (records.length < 2) return null;
+            
+            const cycles = [];
+            for (let i = 0; i < records.length - 1; i++) {
+                const start1 = new Date(records[i].start);
+                const start2 = new Date(records[i + 1].start);
+                const daysDiff = Math.abs((start1 - start2) / (1000 * 60 * 60 * 24));
+                if (daysDiff > 20 && daysDiff < 45) { // 过滤异常值
+                    cycles.push(daysDiff);
+                }
+            }
+            
+            if (cycles.length === 0) return null;
+            
+            const sum = cycles.reduce((a, b) => a + b, 0);
+            return Math.round(sum / cycles.length);
+        }
+        
+        // 计算周期标准差（判断规律性）
+        function calculateCycleStdDev(records) {
+            if (records.length < 3) return null;
+            
+            const cycles = [];
+            for (let i = 0; i < records.length - 1; i++) {
+                const start1 = new Date(records[i].start);
+                const start2 = new Date(records[i + 1].start);
+                const daysDiff = Math.abs((start1 - start2) / (1000 * 60 * 60 * 24));
+                if (daysDiff > 20 && daysDiff < 45) {
+                    cycles.push(daysDiff);
+                }
+            }
+            
+            if (cycles.length < 2) return null;
+            
+            const mean = cycles.reduce((a, b) => a + b, 0) / cycles.length;
+            const squareDiffs = cycles.map(value => Math.pow(value - mean, 2));
+            const avgSquareDiff = squareDiffs.reduce((a, b) => a + b, 0) / squareDiffs.length;
+            return Math.sqrt(avgSquareDiff);
+        }
+        
+        // 预测下次时间
+        function predictNextPeriod(records) {
+            if (records.length === 0) return null;
+            
+            const avgCycle = calculateAverageCycle(records);
+            if (!avgCycle) return null;
+            
+            const lastStart = new Date(records[0].start);
+            const nextDate = new Date(lastStart);
+            nextDate.setDate(lastStart.getDate() + avgCycle);
+            
+            return {
+                date: nextDate,
+                cycleLength: avgCycle
+            };
+        }
+        
+        // 检查提醒
+        function checkReminder(nextDate) {
+            if (!nextDate) return null;
+            
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const daysDiff = Math.ceil((nextDate - today) / (1000 * 60 * 60 * 24));
+            
+            if (daysDiff <= 3 && daysDiff >= 0) {
+                return `⚠️ 注意！预计 ${daysDiff} 天后姨妈期将至，请做好准备`;
+            } else if (daysDiff < 0) {
+                return `📌 姨妈期已过 ${Math.abs(daysDiff)} 天，请及时记录`;
+            } else if (daysDiff <= 7) {
+                return `🌸 预计 ${daysDiff} 天后姨妈期将至`;
+            }
+            return null;
+        }
+        
+        // 生成健康建议
+        function generateHealthAdvice(records) {
+            if (records.length === 0) {
+                return '<div class="advice">📝 暂无足够数据，建议至少记录2-3次月经周期以获得准确分析</div>';
+            }
+            
+            const avgCycle = calculateAverageCycle(records);
+            const stdDev = calculateCycleStdDev(records);
+            
+            let advice = [];
+            let healthStatus = "良好";
+            
+            // 周期规律性分析
+            if (avgCycle) {
+                if (avgCycle < 21) {
+                    advice.push("⚠️ 周期偏短（<21天），建议关注是否有内分泌问题");
+                    healthStatus = "需关注";
+                } else if (avgCycle > 35) {
+                    advice.push("⚠️ 周期偏长（>35天），建议记录并咨询医生");
+                    healthStatus = "需关注";
+                } else {
+                    advice.push("✅ 周期长度正常（21-35天）");
+                }
+            }
+            
+            if (stdDev) {
+                if (stdDev > 7) {
+                    advice.push("⚠️ 周期波动较大（>7天），可能与压力、作息有关，建议保持规律生活");
+                    healthStatus = "需关注";
+                } else if (stdDev > 3) {
+                    advice.push("💡 周期略有波动（3-7天），注意调节情绪和作息");
+                } else {
+                    advice.push("✅ 周期非常规律，很棒！");
+                }
+            }
+            
+            // 经期长度分析
+            const durations = records.map(r => {
+                const start = new Date(r.start);
+                const end = new Date(r.end);
+                return Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+            });
+            const avgDuration = durations.reduce((a, b) => a + b, 0) / durations.length;
+            
+            if (avgDuration > 7) {
+                advice.push("⚠️ 平均经期超过7天，建议记录并咨询妇科医生");
+            } else if (avgDuration < 3) {
+                advice.push("💡 平均经期偏短（<3天），建议关注");
+            } else {
+                advice.push(`✅ 平均经期 ${Math.round(avgDuration)} 天，属于正常范围`);
+            }
+            
+            // 痛经分析
+            const avgPain = records.reduce((sum, r) => sum + r.pain, 0) / records.length;
+            if (avgPain >= 3) {
+                advice.push("⚠️ 痛经程度较高（平均≥3/5），建议：热敷小腹、适当休息，严重时及时就医");
+                healthStatus = "需关注";
+            } else if (avgPain >= 1) {
+                advice.push("💡 轻微痛经，注意保暖和休息");
+            } else {
+                advice.push("✅ 无痛经或很轻微，身体状况良好");
+            }
+            
+            let html = `<div class="health-metric">
+                            <div class="metric-label">📊 整体健康评估</div>
+                            <div>${healthStatus}</div>
+                        </div>`;
+            
+            advice.forEach(item => {
+                html += `<div class="advice">${item}</div>`;
+            });
+            
+            return html;
+        }
+        
+        // 渲染历史记录
+        function renderRecords(records) {
+            if (records.length === 0) {
+                document.getElementById('recordsList').innerHTML = '<p style="color:#999; text-align:center;">暂无记录，请添加</p>';
+                return;
+            }
+            
+            let html = '';
+            records.forEach(record => {
+                const start = new Date(record.start).toLocaleDateString('zh-CN');
+                const end = new Date(record.end).toLocaleDateString('zh-CN');
+                html += `
+                    <div class="record-item">
+                        <div>
+                            <div class="record-date">${start} ~ ${end}</div>
+                            <div class="record-info">流量: ${record.flow} | 痛经: ${'😣'.repeat(record.pain)}${'😊'.repeat(5-record.pain)}</div>
+                        </div>
+                        <button class="delete-btn" onclick="deleteRecord(${record.id})">删除</button>
+                    </div>
+                `;
+            });
+            document.getElementById('recordsList').innerHTML = html;
+        }
+        
+        // 刷新所有UI
+        function refreshUI() {
+            const records = getRecords();
+            
+            // 渲染历史记录
+            renderRecords(records);
+            
+            // 预测下次
+            const prediction = predictNextPeriod(records);
+            if (prediction) {
+                const dateStr = prediction.date.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
+                document.getElementById('nextPrediction').innerHTML = `${dateStr}<br><small style="font-size:14px">(周期 ${prediction.cycleLength} 天)</small>`;
+                
+                // 提醒
+                const reminderMsg = checkReminder(prediction.date);
+                if (reminderMsg) {
+                    document.getElementById('reminderMessage').innerHTML = `<div class="reminder">${reminderMsg}</div>`;
+                    // 浏览器通知（需要用户授权）
+                    if (Notification.permission === "granted") {
+                        new Notification("姨妈期提醒", { body: reminderMsg });
+                    }
+                } else {
+                    document.getElementById('reminderMessage').innerHTML = '';
+                }
+            } else {
+                document.getElementById('nextPrediction').innerHTML = '记录至少2次月经周期后自动预测';
+                document.getElementById('reminderMessage').innerHTML = '';
+            }
+            
+            // 健康分析
+            document.getElementById('healthAnalysis').innerHTML = generateHealthAdvice(records);
+        }
+        
+        // 痛经滑块显示
+        document.addEventListener('DOMContentLoaded', () => {
+            const painSlider = document.getElementById('pain');
+            const painValue = document.getElementById('painValue');
+            painSlider.addEventListener('input', (e) => {
+                painValue.textContent = e.target.value;
+            });
+            
+            // 请求通知权限
+            if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+                Notification.requestPermission();
+            }
+            
+            // 初始化数据
+            refreshUI();
+        });
+    </script>
+</body>
+</html>
